@@ -1,0 +1,17 @@
+[Unit]
+Description=Agent Reach HTTP API Server
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/agent-reach
+Environment=PATH=/opt/agent-reach/venv/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PYTHONUNBUFFERED=1
+Environment=AGENT_REACH_YT_DIRECT_VTT=1
+Environment=AGENT_REACH_RATE_LIMIT_SECONDS=30
+ExecStart=/opt/agent-reach/venv/bin/agent-reach-api --host 0.0.0.0 --port 8024 --key-file /opt/agent-reach/api-key
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

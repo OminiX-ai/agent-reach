@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 from contextlib import nullcontext
@@ -27,7 +28,7 @@ from .result import (
 DEFAULT_TIMEOUT = 30.0
 BROWSER_SEARCH_INTERVAL = 10.0
 BACKEND_PAUSE_SECONDS = {TIMEOUT: 60, UPSTREAM_BROKEN: 120, NEED_SETUP: 60}
-RATE_LIMIT_SECONDS = 3600
+RATE_LIMIT_SECONDS = int(os.environ.get("AGENT_REACH_RATE_LIMIT_SECONDS", "30"))
 
 
 def find_action(channel: Channel, name: str) -> Optional[Action]:
@@ -90,11 +91,16 @@ def _fingerprint(channel: Channel) -> Optional[str]:
         return None
 
 
-def cooldown(channel: str) -> Optional[dict]:
-    """A confirmed platform rate limit applies to every entry point and backend."""
+def cooldown(channel: str, action: Optional[str] = None) -> Optional[dict]:
+    """A confirmed platform rate limit scoped per channel:action (also honoring channel-wide)."""
     saved = state.load()
-    for failure in (saved.get("cooldowns", {}).get(channel, {}),
-                    saved.get("setup_failures", {}).get(channel, {})):
+    cd_map = saved.get("cooldowns", {})
+    candidates = []
+    if action:
+        candidates.append(cd_map.get(f"{channel}:{action}", {}))
+    candidates.append(cd_map.get(channel, {}))
+    candidates.append(saved.get("setup_failures", {}).get(channel, {}))
+    for failure in candidates:
         left = RATE_LIMIT_SECONDS - state.age_seconds(failure.get("at"))
         if failure.get("code") == RATE_LIMITED and left > 0:
             return {"code": RATE_LIMITED, "message": failure.get("message") or "Rate limited",
@@ -125,7 +131,7 @@ def _remember(channel: Channel, action: str, backend: str, error: Optional[Reach
             # Store diagnostics only; no query, result, Cookie, or upstream raw text.
             health[backend] = {"code": error.code, "at": stamp, "fingerprint": signature}
         if error is not None and error.code == RATE_LIMITED:
-            saved.setdefault("cooldowns", {})[channel.name] = {
+            saved.setdefault("cooldowns", {})[f"{channel.name}:{action}"] = {
                 "code": RATE_LIMITED, "message": "Platform reported a rate limit", "at": stamp}
     state.mutate(change)
 
@@ -228,7 +234,7 @@ def run_action(
     errors: List[ReachError] = []
     cached_errors: List[ReachError] = []
     try:
-        limited = cooldown(channel.name)
+        limited = cooldown(channel.name, action_name)
         if limited:
             raise ReachError(RATE_LIMITED, limited["message"],
                              hint=f"Wait {limited['retry_after_seconds']} seconds before retrying this channel.")
@@ -247,7 +253,7 @@ def run_action(
         browser_action = any(b[0] in {"opencli", "boss-agent-cli"} for b in action.backends)
         lock = query_slot(channel.name, clock) if browser_action else nullcontext()
         with lock:
-            limited = cooldown(channel.name)
+            limited = cooldown(channel.name, action_name)
             if limited:
                 raise ReachError(RATE_LIMITED, limited["message"])
             paced = False

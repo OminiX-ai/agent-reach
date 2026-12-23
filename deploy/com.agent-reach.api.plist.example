@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.agent-reach.api</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/agent-reach/venv/bin/agent-reach-api</string>
+        <string>--host</string><string>0.0.0.0</string>
+        <string>--port</string><string>8024</string>
+        <string>--key-file</string><string>/opt/agent-reach/api-key</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>/opt/agent-reach</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/agent-reach/venv/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+        <key>PYTHONUNBUFFERED</key>
+        <string>1</string>
+        <key>AGENT_REACH_YT_DIRECT_VTT</key>
+        <string>1</string>
+        <key>AGENT_REACH_RATE_LIMIT_SECONDS</key>
+        <string>30</string>
+    </dict>
+    <key>RunAtLoad</key><true/>
+    <key>KeepAlive</key><true/>
+    <key>ThrottleInterval</key><integer>5</integer>
+    <key>StandardOutPath</key><string>/tmp/agent-reach-api.log</string>
+    <key>StandardErrorPath</key><string>/tmp/agent-reach-api.log</string>
+</dict>
+</plist>
